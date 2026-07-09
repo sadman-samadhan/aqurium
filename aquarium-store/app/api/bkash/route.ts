@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/utils/supabase/server'
+import { createClient, createAdminClient } from '@/utils/supabase/server'
 import axios from 'axios'
 
 // 1. GET BKASH AUTHENTICATION TOKEN
@@ -87,7 +87,7 @@ async function bookPathaoConsignment(order: any, codAmount: number) {
 // 3. API POST: CREATE BKASH PAYMENT
 export async function POST(request: NextRequest) {
   try {
-    const supabase = await createClient()
+    const supabase = createAdminClient()
     const body = await request.json()
     const { 
       customer_name, 
@@ -97,6 +97,9 @@ export async function POST(request: NextRequest) {
       city_id, 
       zone_id, 
       area_id, 
+      city_name,
+      zone_name,
+      area_name,
       delivery_charge, 
       total_price, 
       payment_method, // 'COD' or 'BKASH'
@@ -123,6 +126,13 @@ export async function POST(request: NextRequest) {
         total_price,
         payment_method,
         payment_status: 'Pending',
+        payment_details: {
+          shipping_metadata: {
+            city_name,
+            zone_name,
+            area_name
+          }
+        }
       })
       .select()
       .single()
@@ -156,7 +166,7 @@ export async function POST(request: NextRequest) {
     const paymentAmount = payment_method === 'COD' ? delivery_charge : total_price
 
     // Step D: Create bKash Payment link
-    const { BKASH_API_URL, NEXT_PUBLIC_APP_URL } = process.env
+    const { BKASH_API_URL, NEXT_PUBLIC_APP_URL, BKASH_APP_KEY } = process.env
     const token = await getBkashToken()
 
     const bkashResponse = await axios.post(`${BKASH_API_URL}/tokenized/checkout/create`, {
@@ -170,7 +180,8 @@ export async function POST(request: NextRequest) {
     }, {
       headers: {
         Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        'x-app-key': BKASH_APP_KEY
       }
     })
 
@@ -197,8 +208,8 @@ export async function GET(request: NextRequest) {
   const orderId = searchParams.get('order_id')
   const method = searchParams.get('method') // 'COD' or 'BKASH'
 
-  const { BKASH_API_URL, NEXT_PUBLIC_APP_URL } = process.env
-  const supabase = await createClient()
+  const { BKASH_API_URL, NEXT_PUBLIC_APP_URL, BKASH_APP_KEY } = process.env
+  const supabase = createAdminClient()
 
   if (!orderId) {
     return NextResponse.redirect(`${NEXT_PUBLIC_APP_URL}/order/failed?error=MissingOrderId`)
@@ -221,7 +232,8 @@ export async function GET(request: NextRequest) {
     }, {
       headers: {
         Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        'x-app-key': BKASH_APP_KEY
       }
     })
 
@@ -254,6 +266,7 @@ export async function GET(request: NextRequest) {
         .update({
           payment_status: paymentStatus,
           payment_details: {
+            ...(order.payment_details || {}),
             trx_id: result.trxID,
             payment_id: result.paymentID,
             amount: result.amount,

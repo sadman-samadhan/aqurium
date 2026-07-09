@@ -1,7 +1,7 @@
 import React from 'react'
 import Link from 'next/link'
-import { createClient } from '@/utils/supabase/server'
-import { CheckCircle2, ShoppingBag, Truck, CreditCard } from 'lucide-react'
+import { createAdminClient } from '@/utils/supabase/server'
+import { CheckCircle2, ShoppingBag, Truck, CreditCard, Printer } from 'lucide-react'
 
 interface ConfirmProps {
   searchParams: Promise<{ order_id?: string; trx_id?: string }>
@@ -11,7 +11,7 @@ export const revalidate = 0 // Live page
 
 export default async function OrderConfirmationPage({ searchParams }: ConfirmProps) {
   const { order_id, trx_id } = await searchParams
-  const supabase = await createClient()
+  const supabase = createAdminClient()
 
   if (!order_id) {
     return (
@@ -46,6 +46,12 @@ export default async function OrderConfirmationPage({ searchParams }: ConfirmPro
     )
   }
 
+  // Fetch order items
+  const { data: orderItems } = await supabase
+    .from('order_items')
+    .select('*, products(name)')
+    .eq('order_id', order.id)
+
   const codToCollect = order.payment_method === 'COD' 
     ? Number(order.total_price) - Number(order.delivery_charge)
     : 0
@@ -61,7 +67,7 @@ export default async function OrderConfirmationPage({ searchParams }: ConfirmPro
           
           <div>
             <h1 className="text-2xl font-extrabold text-slate-950">Order Placed Successfully!</h1>
-            <p className="mt-1.5 text-sm text-slate-500">Thank you for shopping at AquaStore.</p>
+            <p className="mt-1.5 text-sm text-slate-500">Thank you for shopping at Verdant Aquatics.</p>
           </div>
 
           {/* Transaction Summary Panel */}
@@ -92,6 +98,38 @@ export default async function OrderConfirmationPage({ searchParams }: ConfirmPro
               <span className="text-slate-900 font-semibold">Total Paid Now:</span>
               <span className="font-bold text-emerald-600">৳{Number(order.payment_method === 'COD' ? order.delivery_charge : order.total_price).toLocaleString()}</span>
             </div>
+          </div>
+
+          {/* Order Items Table */}
+          <div className="rounded-lg bg-white border border-slate-200 overflow-hidden text-left text-xs">
+            <div className="bg-slate-50 border-b border-slate-200 px-4 py-2.5 font-bold text-slate-800 uppercase tracking-wide">
+              Ordered Items
+            </div>
+            <table className="w-full border-collapse">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/50 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-left">
+                  <th className="px-4 py-2">Item</th>
+                  <th className="px-4 py-2 text-center">Qty</th>
+                  <th className="px-4 py-2 text-right">Price</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {orderItems && orderItems.map((item) => (
+                  <tr key={item.id} className="hover:bg-slate-50/20">
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-slate-900">{(item.products as any)?.name || 'Product Item'}</p>
+                      {item.selected_variations && Object.entries(item.selected_variations as Record<string, any>).map(([k, v]) => (
+                        <span key={k} className="inline-block bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded text-[9px] mr-1 mt-1 capitalize">
+                          {k}: {String(v)}
+                        </span>
+                      ))}
+                    </td>
+                    <td className="px-4 py-3 text-center text-slate-600 font-medium">{item.quantity}</td>
+                    <td className="px-4 py-3 text-right text-slate-900 font-bold">৳{(Number(item.price) * item.quantity).toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
 
           {/* Delivery Note Box */}
@@ -125,11 +163,21 @@ export default async function OrderConfirmationPage({ searchParams }: ConfirmPro
           <div className="pt-4 flex flex-col sm:flex-row gap-4 justify-center">
             <Link
               href="/"
-              className="flex items-center justify-center gap-1.5 rounded-md bg-emerald-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-500 transition-colors"
+              className="flex items-center justify-center gap-1.5 rounded-md bg-slate-900 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 transition-colors"
             >
               <ShoppingBag className="h-4 w-4" />
-              Return to Catalog
+              Back to Catalog
             </Link>
+
+            <a
+              href={`/invoice/${order.id}?print=true`}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center justify-center gap-1.5 rounded-md bg-emerald-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-500 transition-colors"
+            >
+              <Printer className="h-4 w-4" />
+              Print / Save Invoice
+            </a>
           </div>
 
         </div>

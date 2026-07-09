@@ -15,7 +15,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
   // Fetch product by slug
   const { data: product } = await supabase
     .from('products')
-    .select('*, categories(name)')
+    .select('*, categories(name, slug)')
     .eq('slug', slug)
     .single()
 
@@ -23,5 +23,11 @@ export default async function ProductDetailPage({ params }: PageProps) {
     notFound()
   }
 
-  return <ProductDetailClient product={product} />
+  // Fetch all categories
+  const { data: categories } = await supabase
+    .from('categories')
+    .select('id, name, slug')
+    .order('name')
+
+  return <ProductDetailClient product={product} categories={categories || []} />
 }

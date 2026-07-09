@@ -31,7 +31,7 @@ export default function LoginPage() {
 
       // Check if user has admin privileges
       const user = data.user
-      if (user?.email === 'admin@example.com' || user?.email?.includes('admin')) {
+      if (user?.email === 'admin@example.com' || user?.email?.includes('admin') || user?.email === 'sakib.samadhan@gmail.com') {
         router.push('/admin')
         router.refresh()
       } else {
@@ -56,7 +56,7 @@ export default function LoginPage() {
             <ShieldCheck className="h-6 w-6" />
           </div>
           <h2 className="mt-6 text-center text-3xl font-extrabold tracking-tight text-white">
-            AquaStore Portal
+            Verdant Aquatics Portal
           </h2>
           <p className="mt-2 text-sm text-slate-400">
             Sign in to manage inventory, catalog, and orders.

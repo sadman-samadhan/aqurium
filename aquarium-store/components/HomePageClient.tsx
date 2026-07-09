@@ -44,7 +44,15 @@ export default function HomePageClient({ initialProducts, initialCategories }: H
 
   // Filter products based on search and category
   const filteredProducts = products.filter((product) => {
-    const matchesCategory = selectedCategoryId === 'all' || product.category_id === selectedCategoryId
+    const productCatIds: string[] = Array.isArray(product.variations?.category_ids)
+      ? product.variations.category_ids
+      : product.category_id ? [product.category_id] : []
+      
+    if (product.is_featured && !productCatIds.includes('c0000000-0000-0000-0000-000000000008')) {
+      productCatIds.push('c0000000-0000-0000-0000-000000000008')
+    }
+
+    const matchesCategory = selectedCategoryId === 'all' || productCatIds.includes(selectedCategoryId)
     const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           product.description.toLowerCase().includes(searchQuery.toLowerCase())
     return matchesCategory && matchesSearch
@@ -56,7 +64,7 @@ export default function HomePageClient({ initialProducts, initialCategories }: H
     e.stopPropagation()
     
     // Check if variations exist (and have options)
-    const hasVariations = product.variations && Object.keys(product.variations).length > 0
+    const hasVariations = product.variations && Object.keys(product.variations).filter(k => k !== 'category_ids').length > 0
 
     if (hasVariations) {
       // If variations exist, redirect to detail page to select options
@@ -105,7 +113,7 @@ export default function HomePageClient({ initialProducts, initialCategories }: H
               >
                 Browse Shop
               </Link>
-              <Link href="#featured" className="text-sm font-semibold leading-6 text-white hover:text-emerald-400 flex items-center gap-1 transition">
+              <Link href="/category/featured" className="text-sm font-semibold leading-6 text-white hover:text-emerald-400 flex items-center gap-1 transition">
                 View Featured <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
@@ -173,7 +181,7 @@ export default function HomePageClient({ initialProducts, initialCategories }: H
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
             {filteredProducts.map((product) => {
-              const hasVariations = product.variations && Object.keys(product.variations).length > 0
+              const hasVariations = product.variations && Object.keys(product.variations).filter(k => k !== 'category_ids').length > 0
               
               return (
                 <div 
@@ -209,8 +217,19 @@ export default function HomePageClient({ initialProducts, initialCategories }: H
 
                   {/* Body Info */}
                   <div className="flex flex-1 flex-col p-4">
-                    <p className="text-xs font-semibold text-emerald-600 tracking-wider uppercase mb-1">
-                      {categories.find((c) => c.id === product.category_id)?.name}
+                    <p className="text-[10px] font-bold text-emerald-600 tracking-wider uppercase mb-1">
+                      {(() => {
+                        const productCatIds: string[] = Array.isArray(product.variations?.category_ids)
+                          ? product.variations.category_ids
+                          : product.category_id ? [product.category_id] : []
+                        if (product.is_featured && !productCatIds.includes('c0000000-0000-0000-0000-000000000008')) {
+                          productCatIds.push('c0000000-0000-0000-0000-000000000008')
+                        }
+                        return categories
+                          .filter((c) => productCatIds.includes(c.id))
+                          .map((c) => c.name)
+                          .join(', ')
+                      })()}
                     </p>
                     <h3 className="text-sm font-semibold text-slate-900 line-clamp-1">
                       <Link href={`/product/${product.slug}`} className="hover:underline">
@@ -259,7 +278,7 @@ export default function HomePageClient({ initialProducts, initialCategories }: H
       {/* FOOTER */}
       <footer className="border-t border-slate-200 bg-slate-900 text-slate-400 py-12">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center space-y-4">
-          <p className="text-lg font-bold tracking-wider text-white">AQUASTORE</p>
+          <p className="text-lg font-bold tracking-wider text-white">VERDANT AQUATICS</p>
           <p className="text-sm">Premium Aquariums, Accessories & Aquatic Plants in Bangladesh.</p>
           <div className="flex justify-center gap-6 text-xs text-slate-500 py-4">
             <p>Fast Pathao Delivery</p>
@@ -268,7 +287,7 @@ export default function HomePageClient({ initialProducts, initialCategories }: H
             <p>•</p>
             <p>Cash on Delivery Supported</p>
           </div>
-          <p className="text-xs text-slate-600">© {new Date().getFullYear()} AquaStore. All rights reserved.</p>
+          <p className="text-xs text-slate-600">© {new Date().getFullYear()} Verdant Aquatics. All rights reserved.</p>
         </div>
       </footer>
 

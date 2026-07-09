@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
@@ -48,6 +48,174 @@ export default function AdminDashboardClient({ initialOrders }: DashboardProps) 
   const [orders, setOrders] = useState<Order[]>(initialOrders)
   const [searchQuery, setSearchQuery] = useState('')
   const [actionLoading, setActionLoading] = useState<string | null>(null)
+
+  // Edit Order Modal States
+  const [editingOrder, setEditingOrder] = useState<Order | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editPhone, setEditPhone] = useState('')
+  const [editAddress, setEditAddress] = useState('')
+  const [editCity, setEditCity] = useState('')
+  const [editZone, setEditZone] = useState('')
+  const [editArea, setEditArea] = useState('')
+  const [editDeliveryCharge, setEditDeliveryCharge] = useState(0)
+
+  const [locationCities, setLocationCities] = useState<any[]>([])
+  const [locationZones, setLocationZones] = useState<any[]>([])
+  const [locationAreas, setLocationAreas] = useState<any[]>([])
+  const [loadingLocations, setLoadingLocations] = useState(false)
+  const [saveLoading, setSaveLoading] = useState(false)
+
+  // Fetch Cities on Mount for editing
+  useEffect(() => {
+    async function loadCities() {
+      try {
+        const response = await fetch('/api/pathao?action=cities')
+        const data = await response.json()
+        setLocationCities(data)
+      } catch (err) {
+        console.error('Failed to load cities', err)
+      }
+    }
+    loadCities()
+  }, [])
+
+  // Fetch Zones when editCity changes
+  useEffect(() => {
+    if (!editCity) {
+      setLocationZones([])
+      setLocationAreas([])
+      return
+    }
+    // Don't trigger if it matches current editing order's values unless they explicitly changed it
+    if (editingOrder && String(editingOrder.city_id) === String(editCity) && locationZones.length > 0) {
+      return
+    }
+
+    async function loadZones() {
+      setLoadingLocations(true)
+      try {
+        const response = await fetch(`/api/pathao?city_id=${editCity}`)
+        const data = await response.json()
+        setLocationZones(data)
+      } catch (err) {
+        console.error('Failed to load zones', err)
+      } finally {
+        setLoadingLocations(false)
+      }
+    }
+    loadZones()
+    const isDhaka = Number(editCity) === 1 || editCity === '1'
+    setEditDeliveryCharge(isDhaka ? 60 : 120)
+  }, [editCity])
+
+  // Fetch Areas when editZone changes
+  useEffect(() => {
+    if (!editZone) {
+      setLocationAreas([])
+      return
+    }
+    if (editingOrder && String(editingOrder.zone_id) === String(editZone) && locationAreas.length > 0) {
+      return
+    }
+
+    async function loadAreas() {
+      setLoadingLocations(true)
+      try {
+        const response = await fetch(`/api/pathao?zone_id=${editZone}`)
+        const data = await response.json()
+        setLocationAreas(data)
+      } catch (err) {
+        console.error('Failed to load areas', err)
+      } finally {
+        setLoadingLocations(false)
+      }
+    }
+    loadAreas()
+  }, [editZone])
+
+  const openEditModal = async (order: Order) => {
+    setEditingOrder(order)
+    setEditName(order.customer_name)
+    setEditPhone(order.customer_phone)
+    setEditAddress(order.shipping_address)
+    setEditCity(String(order.city_id))
+    
+    // Fetch zones and areas of the order immediately so they display in select lists
+    try {
+      setLoadingLocations(true)
+      const zoneRes = await fetch(`/api/pathao?city_id=${order.city_id}`)
+      const zoneData = await zoneRes.json()
+      setLocationZones(zoneData)
+      setEditZone(String(order.zone_id))
+
+      const areaRes = await fetch(`/api/pathao?zone_id=${order.zone_id}`)
+      const areaData = await areaRes.json()
+      setLocationAreas(areaData)
+      setEditArea(String(order.area_id))
+    } catch (err) {
+      console.error(err)
+    } finally {
+      setLoadingLocations(false)
+    }
+
+    setEditDeliveryCharge(order.delivery_charge)
+  }
+
+  const handleSaveOrder = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingOrder) return
+
+    if (editPhone.length < 11) {
+      alert('Please enter a valid 11-digit mobile number.')
+      return
+    }
+
+    if (editAddress.trim().length < 10) {
+      alert('Address must be at least 10 characters long (required for courier delivery).')
+      return
+    }
+
+    setSaveLoading(true)
+    try {
+      const cityName = locationCities.find((c) => String(c.city_id) === String(editCity))?.city_name || ''
+      const zoneName = locationZones.find((z) => String(z.zone_id) === String(editZone))?.zone_name || ''
+      const areaName = locationAreas.find((a) => String(a.area_id) === String(editArea))?.area_name || ''
+
+      const response = await fetch('/api/admin/orders', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: editingOrder.id,
+          customer_name: editName,
+          customer_phone: editPhone,
+          shipping_address: editAddress,
+          city_id: Number(editCity),
+          zone_id: Number(editZone),
+          area_id: Number(editArea),
+          city_name: cityName,
+          zone_name: zoneName,
+          area_name: areaName,
+          delivery_charge: editDeliveryCharge
+        })
+      })
+
+      const resJson = await response.json()
+      if (!response.ok) {
+        throw new Error(resJson.error || 'Failed to update order details.')
+      }
+
+      // Update local state list
+      setOrders((prev) =>
+        prev.map((o) => (o.id === editingOrder.id ? resJson.data : o))
+      )
+      setEditingOrder(null)
+    } catch (err: any) {
+      console.error(err)
+      alert(err.message || 'Error saving order changes.')
+    } finally {
+      setSaveLoading(false)
+    }
+  }
 
   const handleLogout = async () => {
     await supabase.auth.signOut()
@@ -121,7 +289,7 @@ export default function AdminDashboardClient({ initialOrders }: DashboardProps) 
       <aside className="hidden md:flex w-64 flex-col bg-slate-900 text-slate-400">
         <div className="flex h-16 items-center px-6 border-b border-slate-800 bg-slate-950">
           <ShieldCheck className="h-5 w-5 text-emerald-400 mr-2" />
-          <span className="text-sm font-bold tracking-wider text-white">AquaStore Control</span>
+          <span className="text-sm font-bold tracking-wider text-white">Verdant Aquatics Control</span>
         </div>
         <nav className="flex-1 space-y-1 px-4 py-6">
           <Link
@@ -290,8 +458,19 @@ export default function AdminDashboardClient({ initialOrders }: DashboardProps) 
                           </td>
 
                           {/* Address */}
-                          <td className="p-4 max-w-xs truncate" title={order.shipping_address}>
-                            <span className="text-slate-600 block">{order.shipping_address}</span>
+                          <td className="p-4 max-w-xs" title={order.shipping_address}>
+                            <span className="text-slate-800 font-medium block break-words">{order.shipping_address}</span>
+                            {order.payment_details?.shipping_metadata ? (
+                              <span className="text-[10px] text-slate-500 block mt-0.5 font-semibold">
+                                {order.payment_details.shipping_metadata.area_name},{' '}
+                                {order.payment_details.shipping_metadata.zone_name},{' '}
+                                {order.payment_details.shipping_metadata.city_name}
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-amber-600 block mt-0.5 italic">
+                                Area ID: {order.area_id}, Zone ID: {order.zone_id}, City ID: {order.city_id}
+                              </span>
+                            )}
                           </td>
 
                           {/* Amounts */}
@@ -339,31 +518,51 @@ export default function AdminDashboardClient({ initialOrders }: DashboardProps) 
 
                           {/* Action dispatch */}
                           <td className="p-4 text-center">
-                            {!order.pathao_consignment_id && 
-                             (order.payment_status === 'FullyPaid' || order.payment_status === 'DeliveryChargePrePaid') ? (
-                              <button
-                                onClick={() => handleDispatch(order.id)}
-                                disabled={actionLoading === order.id}
-                                className="inline-flex items-center gap-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[10px] px-2.5 py-1.5 shadow transition-colors disabled:bg-slate-400"
+                            <div className="flex items-center justify-center gap-2">
+                              {!order.pathao_consignment_id && (
+                                <button
+                                  onClick={() => openEditModal(order)}
+                                  className="inline-flex items-center gap-1 rounded bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold text-[10px] px-2 py-1.5 shadow transition-colors"
+                                >
+                                  Edit
+                                </button>
+                              )}
+
+                              <a
+                                href={`/invoice/${order.id}?print=true`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 rounded bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold text-[10px] px-2 py-1.5 shadow transition-colors"
                               >
-                                {actionLoading === order.id ? (
-                                  'Booking...'
-                                ) : (
-                                  <>
-                                    <Play className="h-3 w-3" />
-                                    Dispatch
-                                  </>
-                                )}
-                              </button>
-                            ) : order.pathao_consignment_id ? (
-                              <span className="inline-flex items-center gap-1 text-emerald-600 text-[10px] font-bold">
-                                <CheckCircle2 className="h-3.5 w-3.5" /> Booked
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 text-slate-400 text-[10px]">
-                                <AlertTriangle className="h-3.5 w-3.5 text-amber-500" /> Awaiting Payment
-                              </span>
-                            )}
+                                Invoice
+                              </a>
+
+                              {!order.pathao_consignment_id && 
+                               (order.payment_status === 'FullyPaid' || order.payment_status === 'DeliveryChargePrePaid') ? (
+                                <button
+                                  onClick={() => handleDispatch(order.id)}
+                                  disabled={actionLoading === order.id}
+                                  className="inline-flex items-center gap-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[10px] px-2.5 py-1.5 shadow transition-colors disabled:bg-slate-400"
+                                >
+                                  {actionLoading === order.id ? (
+                                    'Booking...'
+                                  ) : (
+                                    <>
+                                      <Play className="h-3 w-3" />
+                                      Dispatch
+                                    </>
+                                  )}
+                                </button>
+                              ) : order.pathao_consignment_id ? (
+                                <span className="inline-flex items-center gap-1 text-emerald-600 text-[10px] font-bold">
+                                  <CheckCircle2 className="h-3.5 w-3.5" /> Booked
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 text-slate-400 text-[10px] whitespace-nowrap">
+                                  <AlertTriangle className="h-3.5 w-3.5 text-amber-500" /> Awaiting Payment
+                                </span>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       )
@@ -378,6 +577,153 @@ export default function AdminDashboardClient({ initialOrders }: DashboardProps) 
         </main>
       </div>
 
+      {/* EDIT MODAL DIALOG */}
+      {editingOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-lg border border-slate-200 shadow-xl max-w-lg w-full overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50">
+              <h3 className="text-sm font-bold text-slate-950 uppercase tracking-wide">
+                Edit Order Destination details
+              </h3>
+              <button 
+                onClick={() => setEditingOrder(null)}
+                className="text-slate-400 hover:text-slate-600 text-sm font-semibold"
+              >
+                Close
+              </button>
+            </div>
+            
+            <form onSubmit={handleSaveOrder} className="p-6 space-y-4">
+              {/* Customer Name */}
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-slate-500 uppercase">Customer Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="w-full rounded border border-slate-200 px-3 py-1.5 text-xs outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              {/* Customer Phone */}
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-slate-500 uppercase">Phone Number *</label>
+                <input
+                  type="text"
+                  required
+                  value={editPhone}
+                  onChange={(e) => setEditPhone(e.target.value)}
+                  className="w-full rounded border border-slate-200 px-3 py-1.5 text-xs outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              {/* City, Zone, Area Grid */}
+              <div className="grid grid-cols-3 gap-3">
+                {/* City */}
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-slate-500 uppercase">City *</label>
+                  <select
+                    required
+                    value={editCity}
+                    onChange={(e) => {
+                      setEditCity(e.target.value)
+                      setEditZone('')
+                      setEditArea('')
+                    }}
+                    className="w-full rounded border border-slate-200 px-2 py-1.5 text-xs outline-none focus:border-emerald-500"
+                  >
+                    <option value="">Select City</option>
+                    {locationCities.map((city) => (
+                      <option key={city.city_id} value={city.city_id}>
+                        {city.city_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Zone */}
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-slate-500 uppercase">Zone *</label>
+                  <select
+                    required
+                    disabled={!editCity}
+                    value={editZone}
+                    onChange={(e) => {
+                      setEditZone(e.target.value)
+                      setEditArea('')
+                    }}
+                    className="w-full rounded border border-slate-200 px-2 py-1.5 text-xs outline-none disabled:bg-slate-50 disabled:text-slate-400 focus:border-emerald-500"
+                  >
+                    <option value="">Select Zone</option>
+                    {locationZones.map((zone) => (
+                      <option key={zone.zone_id} value={zone.zone_id}>
+                        {zone.zone_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Area */}
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-slate-500 uppercase">Area *</label>
+                  <select
+                    required
+                    disabled={!editZone}
+                    value={editArea}
+                    onChange={(e) => setEditArea(e.target.value)}
+                    className="w-full rounded border border-slate-200 px-2 py-1.5 text-xs outline-none disabled:bg-slate-50 disabled:text-slate-400 focus:border-emerald-500"
+                  >
+                    <option value="">Select Area</option>
+                    {locationAreas.map((area) => (
+                      <option key={area.area_id} value={area.area_id}>
+                        {area.area_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Shipping Address */}
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-slate-500 uppercase">Street Address & House details *</label>
+                <textarea
+                  required
+                  rows={2}
+                  value={editAddress}
+                  onChange={(e) => setEditAddress(e.target.value)}
+                  className="w-full rounded border border-slate-200 px-3 py-1.5 text-xs outline-none focus:border-emerald-500"
+                />
+                <span className="text-[10px] text-slate-400 block">Min 10 characters required for Pathao booking.</span>
+              </div>
+
+              {/* Delivery Charge Display */}
+              <div className="bg-slate-50 rounded border border-slate-200 p-3 flex justify-between text-xs font-medium">
+                <span className="text-slate-500">Recalculated Delivery Fee:</span>
+                <span className="text-slate-950 font-bold">৳{editDeliveryCharge}</span>
+              </div>
+
+              {/* Actions */}
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setEditingOrder(null)}
+                  className="rounded border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-500 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saveLoading || loadingLocations}
+                  className="rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-4 py-2 disabled:bg-slate-400"
+                >
+                  {saveLoading ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

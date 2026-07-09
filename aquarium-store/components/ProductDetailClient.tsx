@@ -22,11 +22,18 @@ interface Product {
   categories?: { name: string }
 }
 
-interface ProductDetailClientProps {
-  product: Product
+interface Category {
+  id: string
+  name: string
+  slug: string
 }
 
-export default function ProductDetailClient({ product }: ProductDetailClientProps) {
+interface ProductDetailClientProps {
+  product: Product
+  categories: Category[]
+}
+
+export default function ProductDetailClient({ product, categories }: ProductDetailClientProps) {
   const { addToCart } = useCart()
   const [selectedImage, setSelectedImage] = useState<string>(product.images[0] || 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5')
   const [quantity, setQuantity] = useState<number>(1)
@@ -36,6 +43,7 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
   const initialVariations: Record<string, string> = {}
   if (product.variations && typeof product.variations === 'object') {
     Object.entries(product.variations).forEach(([key, values]) => {
+      if (key === 'category_ids') return
       if (Array.isArray(values) && values.length > 0) {
         initialVariations[key] = values[0]
       }
@@ -113,9 +121,27 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
           {/* 2. SPEC DETAILS */}
           <div className="flex flex-col space-y-6">
             <div>
-              <span className="inline-block text-xs font-bold text-emerald-600 tracking-wider uppercase mb-1">
-                {product.categories?.name}
-              </span>
+              <div className="flex flex-wrap gap-1.5 mb-2">
+                {(() => {
+                  const productCatIds: string[] = Array.isArray(product.variations?.category_ids)
+                    ? product.variations.category_ids
+                    : product.category_id ? [product.category_id] : []
+                  if (product.is_featured && !productCatIds.includes('c0000000-0000-0000-0000-000000000008')) {
+                    productCatIds.push('c0000000-0000-0000-0000-000000000008')
+                  }
+                  return categories
+                    .filter((cat) => productCatIds.includes(cat.id))
+                    .map((cat) => (
+                      <Link
+                        key={cat.id}
+                        href={`/category/${cat.slug}`}
+                        className="inline-block rounded-full bg-emerald-50 border border-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 hover:bg-emerald-100 transition-colors uppercase tracking-wider"
+                      >
+                        {cat.name}
+                      </Link>
+                    ))
+                })()}
+              </div>
               <h1 className="text-3xl font-extrabold text-slate-950 tracking-tight">{product.name}</h1>
             </div>
 
@@ -133,9 +159,10 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
             <p className="text-sm text-slate-600 leading-relaxed">{product.description}</p>
 
             {/* Variations Selectors */}
-            {product.variations && typeof product.variations === 'object' && Object.keys(product.variations).length > 0 && (
+            {product.variations && typeof product.variations === 'object' && Object.keys(product.variations).filter(k => k !== 'category_ids').length > 0 && (
               <div className="space-y-4">
                 {Object.entries(product.variations).map(([key, values]) => {
+                  if (key === 'category_ids') return null;
                   if (!Array.isArray(values)) return null;
                   return (
                     <div key={key} className="space-y-2">
@@ -239,9 +266,9 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
       {/* FOOTER */}
       <footer className="border-t border-slate-200 bg-slate-900 text-slate-400 py-12 mt-12">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center space-y-4">
-          <p className="text-lg font-bold tracking-wider text-white">AQUASTORE</p>
+          <p className="text-lg font-bold tracking-wider text-white">VERDANT AQUATICS</p>
           <p className="text-sm">Premium Aquariums, Accessories & Aquatic Plants in Bangladesh.</p>
-          <p className="text-xs text-slate-600">© {new Date().getFullYear()} AquaStore. All rights reserved.</p>
+          <p className="text-xs text-slate-600">© {new Date().getFullYear()} Verdant Aquatics. All rights reserved.</p>
         </div>
       </footer>
 

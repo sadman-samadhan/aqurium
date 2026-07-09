@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/utils/supabase/server'
+import { createClient, createAdminClient } from '@/utils/supabase/server'
 import axios from 'axios'
 
 async function getPathaoToken() {
@@ -20,7 +20,8 @@ async function getPathaoToken() {
 
 export async function POST(request: NextRequest) {
   try {
-    const supabase = await createClient()
+    const userClient = await createClient()
+    const adminDb = createAdminClient()
     const { order_id } = await request.json()
 
     if (!order_id) {
@@ -28,14 +29,14 @@ export async function POST(request: NextRequest) {
     }
 
     // Check if user is authenticated and is admin
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await userClient.auth.getUser()
     const adminEmail = 'admin@example.com'
-    if (!user || (user.email !== adminEmail && !user.email?.includes('admin'))) {
+    if (!user || (user.email !== adminEmail && !user.email?.includes('admin') && user.email !== 'sakib.samadhan@gmail.com')) {
       return NextResponse.json({ error: 'Unauthorized access' }, { status: 403 })
     }
 
     // Fetch order details
-    const { data: order, error } = await supabase
+    const { data: order, error } = await adminDb
       .from('orders')
       .select('*')
       .eq('id', order_id)
@@ -86,7 +87,7 @@ export async function POST(request: NextRequest) {
       const consignmentId = response.data.data.consignment_id
       
       // Update Database
-      await supabase
+      await adminDb
         .from('orders')
         .update({
           pathao_consignment_id: consignmentId,
@@ -101,6 +102,18 @@ export async function POST(request: NextRequest) {
 
   } catch (error: any) {
     console.error('Manual Dispatch Error:', error.response?.data || error.message)
-    return NextResponse.json({ error: error.message || 'Dispatch failed' }, { status: 500 })
+    
+    // Extract detailed validation message from Pathao response if available
+    let errorMessage = error.message || 'Dispatch failed'
+    if (error.response?.data?.errors) {
+      const validationErrors = Object.entries(error.response.data.errors)
+        .map(([field, msgs]: any) => `${field}: ${msgs.join(', ')}`)
+        .join('; ')
+      errorMessage = `Courier validation failed: ${validationErrors}`
+    } else if (error.response?.data?.message) {
+      errorMessage = `Courier Error: ${error.response.data.message}`
+    }
+    
+    return NextResponse.json({ error: errorMessage }, { status: 500 })
   }
 }

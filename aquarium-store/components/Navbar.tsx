@@ -26,9 +26,11 @@ export default function Navbar({ onCartToggle }: NavbarProps) {
         
         {/* LOGO */}
         <div className="flex items-center gap-8">
-          <Link href="/" className="flex items-center gap-2">
+          <Link href="/" className="flex items-center gap-2.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.jpeg" alt="Logo" className="h-8 w-8 rounded-full object-cover border border-emerald-500/20" />
             <span className="text-xl font-bold tracking-tight text-emerald-700">
-              AQUA<span className="text-emerald-500 font-medium">STORE</span>
+              Verdant <span className="text-emerald-500 font-medium">Aquatics</span>
             </span>
           </Link>
           

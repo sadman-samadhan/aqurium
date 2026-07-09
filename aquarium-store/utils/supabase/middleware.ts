@@ -14,7 +14,7 @@ export async function updateSession(request: NextRequest) {
         getAll() {
           return request.cookies.getAll()
         },
-        setAll(cookiesToSet) {
+        setAll(cookiesToSet: any[]) {
           cookiesToSet.forEach(({ name, value, options }) => request.cookies.set(name, value))
           supabaseResponse = NextResponse.next({
             request,
@@ -41,7 +41,7 @@ export async function updateSession(request: NextRequest) {
     // Role check: whitelisted email (or user metadata role check)
     // For local convenience, let's check for the default admin email
     const adminEmail = 'admin@example.com' // or check user.email
-    if (user.email !== adminEmail && !user.email?.includes('admin')) {
+    if (user.email !== adminEmail && !user.email?.includes('admin') && user.email !== 'sakib.samadhan@gmail.com') {
       const url = request.nextUrl.clone()
       url.pathname = '/'
       return NextResponse.redirect(url)

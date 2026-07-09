@@ -6,8 +6,13 @@ import { CartProvider } from '@/context/CartContext'
 const inter = Inter({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
-  title: 'AquaStore - Premium Aquariums & Accessories',
+  title: 'Verdant Aquatics - Premium Aquariums & Accessories',
   description: 'Your one-stop shop for beautiful aquariums, filtration, lighting, live plants, and accessories in Bangladesh.',
+  icons: {
+    icon: '/logo.jpeg',
+    shortcut: '/logo.jpeg',
+    apple: '/logo.jpeg',
+  }
 }
 
 export default function RootLayout({

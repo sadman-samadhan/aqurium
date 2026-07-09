@@ -56,18 +56,18 @@ export async function GET(request: NextRequest) {
     }
 
     if (action === 'cities') {
-      const response = await axios.get(`${PATHAO_API_URL}/aladdin/api/v1/cities`, { headers })
-      return NextResponse.json(response.data?.data || [])
+      const response = await axios.get(`${PATHAO_API_URL}/aladdin/api/v1/city-list`, { headers })
+      return NextResponse.json(response.data?.data?.data || [])
     }
 
     if (cityId) {
-      const response = await axios.get(`${PATHAO_API_URL}/aladdin/api/v1/cities/${cityId}/zones`, { headers })
-      return NextResponse.json(response.data?.data || [])
+      const response = await axios.get(`${PATHAO_API_URL}/aladdin/api/v1/cities/${cityId}/zone-list`, { headers })
+      return NextResponse.json(response.data?.data?.data || [])
     }
 
     if (zoneId) {
       const response = await axios.get(`${PATHAO_API_URL}/aladdin/api/v1/zones/${zoneId}/area-list`, { headers })
-      return NextResponse.json(response.data?.data || [])
+      return NextResponse.json(response.data?.data?.data || [])
     }
 
     return NextResponse.json({ error: 'Invalid parameters' }, { status: 400 })

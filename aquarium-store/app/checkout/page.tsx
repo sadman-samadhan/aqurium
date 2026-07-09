@@ -117,6 +117,11 @@ export default function CheckoutPage() {
       return
     }
 
+    if (shippingAddress.trim().length < 10) {
+      setErrorMessage('Address must be at least 10 characters long (required for courier delivery).')
+      return
+    }
+
     if (cartItems.length === 0) {
       setErrorMessage('Your shopping cart is empty.')
       return
@@ -125,6 +130,10 @@ export default function CheckoutPage() {
     setLoading(true)
 
     try {
+      const cityName = cities.find((c) => String(c.city_id) === String(selectedCity))?.city_name || ''
+      const zoneName = zones.find((z) => String(z.zone_id) === String(selectedZone))?.zone_name || ''
+      const areaName = areas.find((a) => String(a.area_id) === String(selectedArea))?.area_name || ''
+
       const payload = {
         customer_name: customerName,
         customer_phone: customerPhone,
@@ -133,6 +142,9 @@ export default function CheckoutPage() {
         city_id: Number(selectedCity),
         zone_id: Number(selectedZone),
         area_id: Number(selectedArea),
+        city_name: cityName,
+        zone_name: zoneName,
+        area_name: areaName,
         delivery_charge: deliveryCharge,
         total_price: cartTotal + deliveryCharge,
         payment_method: paymentMethod, // 'COD' or 'BKASH'
@@ -307,12 +319,16 @@ export default function CheckoutPage() {
                   </label>
                   <textarea
                     required
+                    minLength={10}
                     rows={3}
                     value={shippingAddress}
                     onChange={(e) => setShippingAddress(e.target.value)}
-                    placeholder="House number, Road, Village/Sector details..."
+                    placeholder="House number, Road, Village/Sector details (Min 10 characters)..."
                     className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all"
                   />
+                  <span className="text-[10px] text-slate-400 block mt-1">
+                    Note: Address must be at least 10 characters long (required by Pathao Courier).
+                  </span>
                 </div>
               </div>
 
